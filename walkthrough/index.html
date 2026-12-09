@@ -7,20 +7,58 @@
 <title>graph8 multi-channel sequence walkthrough</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light;--bg:#F2EFE9;--ink:#16140F;--mut:#6E6A62;--card:#fff;--line:#E6E2DA;--acc:#00A9C5}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif}
-main{max-width:1040px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
-h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;font-weight:600}
-p{margin:0 0 22px;color:var(--mut);max-width:62ch}
-.frame{aspect-ratio:16/9;background:var(--card);border:1px solid var(--line);border-radius:18px;display:grid;place-items:center;position:relative;overflow:hidden}
-.play{width:96px;height:96px;border-radius:50%;background:var(--acc);display:grid;place-items:center;animation:pulse 2.4s ease-in-out infinite}
-.play::after{content:"";border-left:30px solid #fff;border-top:18px solid transparent;border-bottom:18px solid transparent;margin-left:8px}
-.note{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:15px;color:var(--mut)}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+/* Large player: slim top bar, the video fills the rest of the window edge to edge. Full screen button + F key. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0E0D0B;color:#F2EFE9;font:15px/1.4 "Inter Tight",system-ui,sans-serif}
+.bar{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#16140F;border-bottom:1px solid #2A2722}
+.bar h1{font-size:17px;font-weight:600;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar a{color:#A8A39A;text-decoration:none;font-size:14px}
+.bar a:hover{color:#F2EFE9}
+button.fs{font:600 15px/1 "Inter Tight",system-ui,sans-serif;padding:11px 18px;border-radius:10px;border:0;background:#00CAEB;color:#0E0D0B;cursor:pointer}
+button.fs:hover{background:#3DDAF2}
+button.fs:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.stage{height:calc(100% - 56px);width:100%;display:grid;place-items:center;background:#000}
+video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.wait{display:none;text-align:center;padding:24px;color:#A8A39A}
+.wait b{display:block;color:#F2EFE9;font-size:22px;margin-bottom:8px}
+body.pending video{display:none}body.pending .wait{display:block}
 </style>
 </head>
-<body><main>
-<h1>Setting up a multi-channel sequence, start to end</h1>
-<p>A narrated walkthrough of the graph8 Sequencer: every click from an empty screen to a running multi-channel sequence, explained in plain words, and how contacts move through it.</p>
-<div class="frame"><div class="play"></div><div class="note">The video is being recorded. It will play here when it is ready.</div></div>
-</main></body></html>
+<body>
+<div class="bar">
+  <h1>Setting up a multi-channel sequence, start to end</h1>
+  <a href="../">All videos</a>
+  <button class="fs" id="fs" type="button">Full screen</button>
+</div>
+<div class="stage" id="stage">
+  <video id="v" controls playsinline preload="metadata" poster="poster.jpg">
+    <source src="video.mp4" type="video/mp4">
+  </video>
+  <div class="wait"><b>The video is being recorded.</b>It will play here when it is ready. Refresh this page later.</div>
+</div>
+<script>
+{
+  const v=document.getElementById('v'),btn=document.getElementById('fs'),stage=document.getElementById('stage');
+  const src=v.querySelector('source');
+  src.addEventListener('error',()=>document.body.classList.add('pending'));
+  const isFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  function enter(){
+    const el=stage, f=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(f){try{const r=f.call(el);if(r&&r.catch)r.catch(()=>{if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()})}catch(e){}}
+    else if(v.webkitEnterFullscreen){v.webkitEnterFullscreen()}
+  }
+  function exit(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(f)f.call(document)}
+  function toggle(){isFS()?exit():enter()}
+  btn.addEventListener('click',toggle);
+  v.addEventListener('dblclick',e=>{e.preventDefault();toggle()});
+  ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{btn.textContent=isFS()?'Exit full screen':'Full screen'}));
+  addEventListener('keydown',e=>{
+    if(e.target.tagName==='INPUT')return;
+    const k=e.key.toLowerCase();
+    if(k==='f'){e.preventDefault();toggle()}
+    else if(k===' '&&e.target!==v){e.preventDefault();v.paused?v.play():v.pause()}
+  });
+}
+</script>
+</body>
+</html>
