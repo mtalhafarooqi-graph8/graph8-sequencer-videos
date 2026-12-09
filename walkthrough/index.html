@@ -40,7 +40,9 @@ body.pending video{display:none}body.pending .wait{display:block}
 {
   const v=document.getElementById('v'),btn=document.getElementById('fs'),stage=document.getElementById('stage');
   const src=v.querySelector('source');
-  src.addEventListener('error',()=>document.body.classList.add('pending'));
+  const pend=()=>document.body.classList.add('pending');
+  src.addEventListener('error',pend);v.addEventListener('error',pend);
+  fetch('video.mp4',{method:'HEAD',cache:'no-store'}).then(r=>{if(!r.ok)pend()}).catch(()=>{});
   const isFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
   function enter(){
     const el=stage, f=el.requestFullscreen||el.webkitRequestFullscreen;
