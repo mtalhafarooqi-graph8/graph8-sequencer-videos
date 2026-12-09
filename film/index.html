@@ -29,7 +29,7 @@ Timing: DURS = clip length + 0.35 s (+ hold). CUES = when each spoken word start
 at('word', fallbackMs, fn) fires on that word (repeats are word2, word3, ...).
 Keys are the word in lower case with anything but a-z0-9 removed ("if-else" -> ifelse).
 
-Player: click to start · Space pause · R record mode (hides controls) · left/right arrow
+Player: click to start · Space pause · F full screen · R record mode (hides controls) · left/right arrow
 chapters · Jump menu · Music / Voice toggles · Export MP4 (records this tab, 1920x1080,
 voice and music mixed). URL ?record=1 autoplays; ?record=1&t=90 starts at 1:30.
 =====================================================================================
@@ -128,6 +128,9 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stro
 body.ctl-on #ctl{opacity:1;pointer-events:auto}
 #ctl button{font:inherit;text-transform:uppercase;letter-spacing:.1em;border:1px solid rgba(22,20,15,.3);padding:8px 14px;cursor:pointer;background:transparent;color:#16140F;border-radius:6px}
 #ctl button.pri{background:#16140F;color:#FFFFFF}
+#bigfs{margin-top:26px;font:500 22px/1 var(--sans);letter-spacing:.02em;padding:16px 30px;border-radius:12px;border:1px solid #16140F;background:#16140F;color:#FFFFFF;cursor:pointer}
+#bigfs:hover{background:#2c2a24}
+body.record #bigfs{display:none}
 #ctl button:focus-visible,#ctl select:focus-visible{outline:2px solid #00697C;outline-offset:2px}
 #ctl select{font:inherit;background:#FFFFFF;color:#16140F;border:1px solid rgba(22,20,15,.3);padding:8px;border-radius:6px}
 #ctl .t{font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -1072,12 +1075,13 @@ body.exporting{cursor:none}
   <div class="bandbrand"><svg viewBox="0 0 298 89"><use href="#g8logo"/></svg></div>
 </div>
 <div class="prog"><i id="pbar"></i></div>
-<div id="big"><div><div class="play"></div><h2>graph8 Sequencer: what we have built</h2><p class="mono" id="bigsub"></p></div></div>
+<div id="big"><div><div class="play"></div><h2>graph8 Sequencer: what we have built</h2><p class="mono" id="bigsub"></p><button id="bigfs" type="button">Play full screen</button></div></div>
 </div></div>
 
 <div id="ctl">
   <button id="pp" class="pri">Pause</button>
   <button id="restart">Restart</button>
+  <button id="fs">Full screen</button>
   <button id="music">Music off</button>
   <button id="mute">Voice off</button>
   <button id="export">Export MP4</button>
@@ -1199,7 +1203,7 @@ const BEATS=TEXT.map((t,i)=>Object.assign({},t,{dur:DURS[i]||6,do:DO[i]}));
 
 /* ---------------- player ---------------- */
 const stage=$('stage');
-function fit(){const vw=innerWidth-32,vh=innerHeight;const s=Math.min(vw/1920,vh/1080);stage.style.transform='translate(-50%,-50%) scale('+s+')'}
+function fit(){const vw=innerWidth-(document.fullscreenElement||document.webkitFullscreenElement?0:32),vh=innerHeight;const s=Math.min(vw/1920,vh/1080);stage.style.transform='translate(-50%,-50%) scale('+s+')'}
 addEventListener('resize',fit);fit();
 const RECORD=/[?&#]record=1/.test(location.search+location.hash);if(RECORD)document.body.classList.add('record');
 const fmt=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
@@ -1250,13 +1254,21 @@ function loop(now){if(!running)return;if(paused){requestAnimationFrame(loop);ret
 function togglePause(){if(!running){start(0);return}paused=!paused;if(paused){pausedAt=performance.now();if(AC)AC.suspend()}else{t0+=performance.now()-pausedAt;if(AC)AC.resume()}$('pp').textContent=paused?'Play':'Pause'}
 $('pp').addEventListener('click',togglePause);
 $('restart').addEventListener('click',()=>start(0));
+/* full screen: the whole page goes full screen and the 1920x1080 stage scales to fill it (F key or the buttons) */
+function isFS(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+function enterFS(){const el=document.documentElement;const f=el.requestFullscreen||el.webkitRequestFullscreen;if(!f){toast('Full screen is not available in this browser.');return}try{const r=f.call(el);if(r&&r.catch)r.catch(()=>toast('Full screen was blocked here. Open the page directly in the browser and try again.'))}catch(e){toast('Full screen was blocked here. Open the page directly in the browser and try again.')}}
+function exitFS(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(f)f.call(document)}
+function toggleFS(){isFS()?exitFS():enterFS()}
+$('fs').addEventListener('click',e=>{e.stopPropagation();toggleFS()});
+$('bigfs').addEventListener('click',()=>{if(!isFS())enterFS()});
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{$('fs').textContent=isFS()?'Exit full screen':'Full screen';fit()}));
 $('music').addEventListener('click',()=>{MUS.on=!MUS.on;if(!MUS.on)musicStop(.4);else if(running&&!paused)musicStart();$('music').textContent=MUS.on?'Music off':'Music on'});
 $('mute').addEventListener('click',()=>{voiceOn=!voiceOn;if(voiceGain)voiceGain.gain.value=voiceOn?1:0;if(!voiceOn)stopClip();$('mute').textContent=voiceOn?'Voice off':'Voice on'});
 $('jump').addEventListener('change',e=>{const v=e.target.value;if(v==='')return;start(+v);e.target.value=''});
 $('big').addEventListener('click',()=>start(0));
 function chapterJump(dir){const cur=running?(performance.now()-t0)/1000:0;const chs=BEATS.filter(b=>b.chapter).map(b=>b.t);let target;if(dir>0)target=chs.find(t=>t>cur+0.5);else target=[...chs].reverse().find(t=>t<cur-1.5);if(target===undefined)target=dir>0?TOTAL-0.01:0;start(target)}
 (function(){let h=null;function show(){if(document.body.classList.contains('record')||document.body.classList.contains('exporting'))return;document.body.classList.add('ctl-on');clearTimeout(h);h=setTimeout(()=>document.body.classList.remove('ctl-on'),2500)}addEventListener('pointermove',show);addEventListener('pointerdown',show);$('ctl').addEventListener('pointerenter',()=>clearTimeout(h));$('ctl').addEventListener('pointerleave',show);show()})();
-addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key===' '){e.preventDefault();togglePause()}else if(e.key.toLowerCase()==='r'){document.body.classList.toggle('record')}else if(e.key==='ArrowRight'){chapterJump(1)}else if(e.key==='ArrowLeft'){chapterJump(-1)}});
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key===' '){e.preventDefault();togglePause()}else if(e.key.toLowerCase()==='r'){document.body.classList.toggle('record')}else if(e.key.toLowerCase()==='f'){toggleFS()}else if(e.key==='ArrowRight'){chapterJump(1)}else if(e.key==='ArrowLeft'){chapterJump(-1)}});
 /* ---------- Export MP4: records this tab (stage only, 1920x1080) with the real voice + music mix ---------- */
 const EXPORT={active:false,rec:null,chunks:[],stream:null,vid:null,raf:0,mime:'',dest:null,ext:'mp4',t0:0};
 function toast(msg,ms){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),ms||6000)}
